@@ -72,6 +72,8 @@ namespace FanControl.LoadPower
             if (computer == null)
                 return;
 
+            Settings settings = Settings.Load(Log);
+
             int added = 0;
             foreach (IHardware hardware in computer.Hardware)
             {
@@ -98,6 +100,19 @@ namespace FanControl.LoadPower
 
                     container.TempSensors.Add(new LhmSensor(sensor, $"{hardware.Name} - {sensor.Name} [{unit}]"));
                     added++;
+
+                    if (sensor.SensorType == SensorType.Power)
+                    {
+                        // FanControl's curves stop at 100, so watts above 100 can't be used on a graph directly.
+                        // This twin reports the power as a percentage of a full-scale wattage the user picks.
+                        float fullScale = IsCpu(hardware) ? settings.CpuMaxWatts : settings.GpuMaxWatts;
+                        container.TempSensors.Add(new LhmSensor(
+                            sensor,
+                            $"{hardware.Name} - {sensor.Name} [% of {fullScale:0.#} W]",
+                            idSuffix: "/percent",
+                            scale: 100f / fullScale));
+                        added++;
+                    }
                 }
             }
 
@@ -196,12 +211,16 @@ namespace FanControl.LoadPower
         {
             private readonly ISensor _sensor;
 
-            public LhmSensor(ISensor sensor, string name)
+            private readonly float _scale;
+
+            public LhmSensor(ISensor sensor, string name, string idSuffix = "", float scale = 1f)
             {
                 _sensor = sensor;
+                _scale = scale;
                 // LibreHardwareMonitor identifiers are stable across restarts, e.g. "/amdcpu/0/power/0",
-                // so curves keep pointing at the right sensor.
-                Id = "LoadPower" + sensor.Identifier;
+                // so curves keep pointing at the right sensor. The id doesn't include the full-scale wattage,
+                // so changing it in the settings file keeps existing curves attached.
+                Id = "LoadPower" + sensor.Identifier + idSuffix;
                 Name = name;
             }
 
@@ -214,7 +233,9 @@ namespace FanControl.LoadPower
                 get
                 {
                     float? value = _sensor.Value;
-                    return value.HasValue && !float.IsNaN(value.Value) && !float.IsInfinity(value.Value) ? value : null;
+                    if (!value.HasValue || float.IsNaN(value.Value) || float.IsInfinity(value.Value))
+                        return null;
+                    return value.Value * _scale;
                 }
             }
 

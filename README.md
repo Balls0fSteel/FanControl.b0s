@@ -15,6 +15,23 @@
 
 ---
 
+## FanControl.b0s plugins (this fork)
+
+This fork adds plugins on top of the regular FanControl release.
+
+<a href="https://github.com/Balls0fSteel/FanControl.b0s/releases/latest/download/FanControl.b0s-Plugins.zip"><img src="https://img.shields.io/badge/Download-FanControl.b0s--Plugins-orange.svg?style=flat&logo=download" alt="Download FanControl.b0s plugins"/></a>
+
+| Plugin | What it adds |
+|---|---|
+| [Load & Power](Plugins/FanControl.LoadPower/README.md) | Curves driven by CPU/GPU **load** (overall, or the busiest logical core) and **power draw** (e.g. "125 W on the CPU = fans at 100 %"), not only temperature |
+
+**Install:** download [FanControl.b0s-Plugins.zip](https://github.com/Balls0fSteel/FanControl.b0s/releases/latest/download/FanControl.b0s-Plugins.zip)
+(or pick a version on the [Releases](https://github.com/Balls0fSteel/FanControl.b0s/releases) page), extract it,
+double-click `Install.cmd`, tick the plugins you want and click **Apply**. The installer finds FanControl, closes it
+while copying and starts it again. Details: [Plugins/README.md](Plugins/README.md).
+
+---
+
 ## Featured On
 
 **JayzTwoCents** — Everyone NEEDS this FREE piece of software... You will thank me!
@@ -25,6 +42,7 @@
 
 ## Table of Contents
 
+- [FanControl.b0s plugins (this fork)](#fancontrolb0s-plugins-this-fork)
 - [Announcement](#announcement)
 - [Main Features](#main-features)
 - [Installation & Uninstall](#installation--uninstall)

@@ -1,5 +1,6 @@
 {
   "name": "Load & Power",
-  "description": "CPU/GPU load (%) and power draw (W) as curve sensors: CPU Total, CPU Core Max (busiest logical core), CPU Package power, GPU power and GPU load.",
-  "files": [ "FanControl.LoadPower.dll" ]
+  "description": "CPU/GPU load (%) and power draw (W) as curve sensors: CPU Total, CPU Core Max (busiest logical core), CPU/GPU power in W and as % of a wattage you set, GPU load.",
+  "files": [ "FanControl.LoadPower.dll" ],
+  "settings": "FanControl.LoadPower.ini"
 }

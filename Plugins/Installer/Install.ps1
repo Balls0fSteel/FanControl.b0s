@@ -96,6 +96,7 @@ function Get-PackagePlugins {
             Name        = [string]$manifest.name
             Description = [string]$manifest.description
             Files       = $files
+            Settings    = [string]$manifest.settings
             SourceDir   = $folder.FullName
             Version     = Get-FileVersion (Join-Path $folder.FullName $files[0])
         }
@@ -359,6 +360,7 @@ function Update-PluginList {
         [void]$script:List.Items.Add($label, [bool]$script:CheckedIds[$plugin.Id])
     }
     $script:Refreshing = $false
+    $script:SettingsButton.Enabled = $false
 
     $script:ApplyButton.Enabled = $valid -and $script:Plugins.Count -gt 0
     if ($valid) {
@@ -445,6 +447,13 @@ function New-InstallerForm {
     $script:Form.Controls.Add($script:ApplyButton)
     $script:Form.AcceptButton = $script:ApplyButton
 
+    $script:SettingsButton = New-Object System.Windows.Forms.Button
+    $script:SettingsButton.Text = 'Edit settings...'
+    $script:SettingsButton.Location = New-Object System.Drawing.Point(12, 432)
+    $script:SettingsButton.Size = New-Object System.Drawing.Size(120, 28)
+    $script:SettingsButton.Enabled = $false
+    $script:Form.Controls.Add($script:SettingsButton)
+
     $close = New-Object System.Windows.Forms.Button
     $close.Text = 'Close'
     $close.Location = New-Object System.Drawing.Point(506, 432)
@@ -465,6 +474,7 @@ function New-InstallerForm {
     $script:List.add_SelectedIndexChanged({
             $i = $script:List.SelectedIndex
             if ($i -ge 0) { $script:Description.Text = $script:Plugins[$i].Description }
+            $script:SettingsButton.Enabled = ($i -ge 0) -and [bool]$script:Plugins[$i].Settings -and (Test-FanControlDir (Get-SelectedDir))
         })
 
     $script:PathBox.add_TextChanged({ Update-PluginList })
@@ -504,6 +514,48 @@ function New-InstallerForm {
             finally {
                 $script:Form.UseWaitCursor = $false
                 Update-PluginList
+            }
+        })
+
+    $script:SettingsButton.add_Click({
+            $i = $script:List.SelectedIndex
+            if ($i -lt 0) { return }
+            $plugin = $script:Plugins[$i]
+            $dir = Get-SelectedDir
+            $file = Join-Path (Join-Path $dir 'Plugins') $plugin.Settings
+            try {
+                if (-not (Test-Path -LiteralPath $file)) {
+                    [void][System.Windows.Forms.MessageBox]::Show($script:Form,
+                        "The settings file is created the first time FanControl loads $($plugin.Name). Install it, start FanControl once, then try again.",
+                        'FanControl.b0s plugins', 'OK', 'Information')
+                    return
+                }
+
+                Write-Log "Opening $file..."
+                # The installer runs as admin, so Notepad can save into Program Files.
+                Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$file`"" -Wait
+
+                $running = Get-RunningFanControl $dir
+                if ($running.Any) {
+                    $answer = [System.Windows.Forms.MessageBox]::Show($script:Form,
+                        'Restart FanControl now so the new settings take effect?',
+                        'FanControl.b0s plugins', 'YesNo', 'Question')
+                    if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) {
+                        $script:Form.UseWaitCursor = $true
+                        Stop-FanControl $running
+                        Start-FanControl $dir $running
+                        Write-Log 'FanControl restarted.'
+                    }
+                }
+                else {
+                    Write-Log 'Saved settings apply the next time FanControl starts.'
+                }
+            }
+            catch {
+                Write-Log "ERROR: $_"
+            }
+            finally {
+                $script:Form.UseWaitCursor = $false
             }
         })
 
