@@ -91,4 +91,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path out/FanControl.b0s-Plugins -DestinationPath out/FanControl.b0s-Plugins.zip
-          gh release create $env:GITHUB_REF_NAME out/FanControl.b0s-Plugins.zip --title "Plugins $env:GITHUB_REF_NAME" --notes "Download FanControl.b0s-Plugins.zip, extract it, double-click Install.cmd."
+          # The release may already exist (created on GitHub with this tag): then just (re)attach the zip.
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME out/FanControl.b0s-Plugins.zip --clobber
+          }
+          else {
+            gh release create $env:GITHUB_REF_NAME out/FanControl.b0s-Plugins.zip --title "Plugins $env:GITHUB_REF_NAME" --notes "Download FanControl.b0s-Plugins.zip, extract it, double-click Install.cmd."
+          }
