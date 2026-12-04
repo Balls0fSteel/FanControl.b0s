@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0 loads in both the .NET Framework 4.8 and the .NET 10 builds of FanControl,
+         the same way FanControl.Plugins.dll itself does. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>FanControl.LoadPower</AssemblyName>
+    <RootNamespace>FanControl.LoadPower</RootNamespace>
+    <Version>1.1.0</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Copied from FanControl.zip. FanControl provides it at runtime, so it is not copied to the output. -->
+    <Reference Include="FanControl.Plugins">
+      <HintPath>ref\FanControl.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Compile-time only. FanControl ships LibreHardwareMonitorLib 0.9.6 (not strong-named) and the plugin
+         binds to that copy at runtime. Do NOT ship a second LibreHardwareMonitorLib.dll next to the plugin. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

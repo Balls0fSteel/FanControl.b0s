@@ -1,0 +1,113 @@
+name: Build plugins
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["plugins-v*"]
+  pull_request:
+  workflow_dispatch:
+  # Publishing a release in the GitHub UI (with a new plugins-v* tag) builds the package and attaches it.
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+# A tag push and a release publish can both fire for one release: run them one after the other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build plugins and assemble the package
+        shell: pwsh
+        run: |
+          $pkg = 'out/FanControl.b0s-Plugins'
+          New-Item -ItemType Directory -Force "$pkg/plugins" | Out-Null
+          Copy-Item Plugins/Installer/Install.cmd, Plugins/Installer/Install.ps1, Plugins/Installer/README.txt $pkg
+
+          # Every folder under Plugins/ with a .csproj and a plugin.json is a plugin.
+          foreach ($proj in Get-ChildItem Plugins -Filter *.csproj -Recurse -Depth 1) {
+            $id = $proj.BaseName
+            $manifest = Join-Path $proj.DirectoryName 'plugin.json'
+            if (-not (Test-Path $manifest)) { throw "$id has no plugin.json" }
+
+            dotnet build $proj.FullName -c Release -o "out/build/$id"
+            if ($LASTEXITCODE) { throw "Build failed: $id" }
+
+            $dest = "$pkg/plugins/$id"
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Copy-Item $manifest $dest
+            foreach ($file in (Get-Content $manifest -Raw | ConvertFrom-Json).files) {
+              Copy-Item "out/build/$id/$file" $dest
+            }
+          }
+          Get-ChildItem -Recurse $pkg | Select-Object -ExpandProperty FullName
+
+      - name: Test the installer (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Resolve-Path 'out/FanControl.b0s-Plugins/Install.ps1').Path
+
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($installer, [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { $_.ToString() }; throw 'Install.ps1 has syntax errors' }
+
+          # Fake FanControl folder.
+          $fc = Join-Path $env:RUNNER_TEMP 'FakeFanControl'
+          New-Item -ItemType Directory -Force $fc | Out-Null
+          Set-Content (Join-Path $fc 'FanControl.exe') 'not a real exe'
+          $ids = Get-ChildItem 'out/FanControl.b0s-Plugins/plugins' -Directory | ForEach-Object Name
+
+          & $installer -NoGui -FanControlPath $fc -NoRestart
+          if ($LASTEXITCODE) { throw "Install failed ($LASTEXITCODE)" }
+          foreach ($id in $ids) {
+            $files = (Get-Content "out/FanControl.b0s-Plugins/plugins/$id/plugin.json" -Raw | ConvertFrom-Json).files
+            foreach ($f in $files) { if (-not (Test-Path (Join-Path $fc "Plugins/$f"))) { throw "$f was not installed" } }
+          }
+
+          & $installer -NoGui -FanControlPath $fc -NoRestart
+          if ($LASTEXITCODE) { throw "Re-run failed ($LASTEXITCODE)" }
+
+          & $installer -NoGui -FanControlPath $fc -Uninstall ($ids -join ',') -NoRestart
+          if ($LASTEXITCODE) { throw "Uninstall failed ($LASTEXITCODE)" }
+          if (Get-ChildItem (Join-Path $fc 'Plugins') -File) { throw 'Uninstall left files behind' }
+
+          & $installer -SmokeTestGui -FanControlPath $fc
+          if ($LASTEXITCODE) { throw "Window failed to build ($LASTEXITCODE)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FanControl.b0s-Plugins
+          path: out/FanControl.b0s-Plugins
+          if-no-files-found: error
+
+      - name: Publish release (tags plugins-v*)
+        if: startsWith(github.ref, 'refs/tags/plugins-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path out/FanControl.b0s-Plugins -DestinationPath out/FanControl.b0s-Plugins.zip
+          $tag = $env:GITHUB_REF_NAME
+          # The release may already exist (published on GitHub with this tag): then just (re)attach the zip.
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag out/FanControl.b0s-Plugins.zip --clobber
+            if ($LASTEXITCODE) { throw 'Upload failed' }
+            # Fill in the notes if the release was published without any.
+            $body = gh release view $tag --json body --jq .body
+            if (-not $body) { gh release edit $tag --notes-file Plugins/RELEASE_NOTES.md }
+          }
+          else {
+            gh release create $tag out/FanControl.b0s-Plugins.zip --title "Plugins $tag" --notes-file Plugins/RELEASE_NOTES.md
+          }
