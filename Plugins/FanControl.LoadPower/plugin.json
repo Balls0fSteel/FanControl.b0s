@@ -1,0 +1,5 @@
+{
+  "name": "Load & Power",
+  "description": "CPU/GPU load (%) and power draw (W) as curve sensors: CPU Total, CPU Core Max (busiest logical core), CPU Package power, GPU power and GPU load.",
+  "files": [ "FanControl.LoadPower.dll" ]
+}

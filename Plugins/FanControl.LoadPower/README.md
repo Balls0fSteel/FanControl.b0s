@@ -22,24 +22,20 @@ FanControl only accepts plugin sensors as *temperatures*, so these show up with 
 Values come from the same LibreHardwareMonitor library FanControl already uses, so the plugin needs no extra driver
 or background app.
 
-## Build
+## Install
 
-Needs the .NET SDK (8 or newer) on any OS:
+Download the **FanControl.b0s-Plugins** package (see [Plugins/README.md](../README.md)), extract it,
+double-click `Install.cmd`, tick **Load & Power** and click **Apply**.
+
+Manual install: copy only `FanControl.LoadPower.dll` into FanControl's `Plugins` folder, unblock it
+(right-click → Properties → Unblock) and restart FanControl. Don't copy a `LibreHardwareMonitorLib.dll` along with it:
+the plugin uses the one FanControl ships.
+
+## Build
 
 ```bash
 dotnet build Plugins/FanControl.LoadPower -c Release
 ```
-
-The output is `Plugins/FanControl.LoadPower/bin/Release/netstandard2.0/FanControl.LoadPower.dll`.
-The repository's GitHub Actions workflow *Build LoadPower plugin* builds the same file and attaches it to the run as an artifact.
-
-## Install
-
-1. Close FanControl.
-2. Copy **only** `FanControl.LoadPower.dll` into FanControl's `Plugins` folder.
-   Do not copy a `LibreHardwareMonitorLib.dll` along with it: the plugin uses the one FanControl ships.
-3. Right-click the DLL → Properties → tick **Unblock** if Windows shows it.
-4. Start FanControl. The new sensors appear in the sensor list of every curve.
 
 ## Example: "125 W on the CPU = fans at 100 %"
 
