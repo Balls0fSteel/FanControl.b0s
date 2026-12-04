@@ -6,9 +6,16 @@ on:
     tags: ["plugins-v*"]
   pull_request:
   workflow_dispatch:
+  # Publishing a release in the GitHub UI (with a new plugins-v* tag) builds the package and attaches it.
+  release:
+    types: [published]
 
 permissions:
   contents: write
+
+# A tag push and a release publish can both fire for one release: run them one after the other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
   build:
@@ -91,11 +98,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path out/FanControl.b0s-Plugins -DestinationPath out/FanControl.b0s-Plugins.zip
-          # The release may already exist (created on GitHub with this tag): then just (re)attach the zip.
-          gh release view $env:GITHUB_REF_NAME *> $null
+          $tag = $env:GITHUB_REF_NAME
+          # The release may already exist (published on GitHub with this tag): then just (re)attach the zip.
+          gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:GITHUB_REF_NAME out/FanControl.b0s-Plugins.zip --clobber
+            gh release upload $tag out/FanControl.b0s-Plugins.zip --clobber
+            if ($LASTEXITCODE) { throw 'Upload failed' }
+            # Fill in the notes if the release was published without any.
+            $body = gh release view $tag --json body --jq .body
+            if (-not $body) { gh release edit $tag --notes-file Plugins/RELEASE_NOTES.md }
           }
           else {
-            gh release create $env:GITHUB_REF_NAME out/FanControl.b0s-Plugins.zip --title "Plugins $env:GITHUB_REF_NAME" --notes "Download FanControl.b0s-Plugins.zip, extract it, double-click Install.cmd."
+            gh release create $tag out/FanControl.b0s-Plugins.zip --title "Plugins $tag" --notes-file Plugins/RELEASE_NOTES.md
           }
