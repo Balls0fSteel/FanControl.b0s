@@ -99,6 +99,7 @@ jobs:
         run: |
           Compress-Archive -Path out/FanControl.b0s-Plugins -DestinationPath out/FanControl.b0s-Plugins.zip
           $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^plugins-v', ''   # plugins-v1.1.0 -> 1.1.0
           # The release may already exist (published on GitHub with this tag): then just (re)attach the zip.
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -109,5 +110,5 @@ jobs:
             if (-not $body) { gh release edit $tag --notes-file Plugins/RELEASE_NOTES.md }
           }
           else {
-            gh release create $tag out/FanControl.b0s-Plugins.zip --title "Plugins $tag" --notes-file Plugins/RELEASE_NOTES.md
+            gh release create $tag out/FanControl.b0s-Plugins.zip --title "Plugins $version" --notes-file Plugins/RELEASE_NOTES.md
           }
